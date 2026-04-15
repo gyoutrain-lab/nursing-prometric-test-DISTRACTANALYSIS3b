@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCFHS Nursing Simulator | Maternal & Child Health (MCH) | Level 4</title>
+    <style>
+        :root {
+            --primary: #1a2a6c;
+            --secondary: #b21f1f;
+            --accent: #fdbb2d;
+            --bg: #f8f9fa;
+            --text: #333;
+            --success: #28a745;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            color: var(--text);
+        }
+
+        .screen { display: none; padding: 20px; max-width: 900px; margin: auto; }
+        .active { display: block; }
+
+        .welcome-card, .result-card {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-top: 50px;
+        }
+
+        input[type="text"] {
+            padding: 12px;
+            width: 80%;
+            margin: 20px 0;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .exam-header {
+            background: var(--primary);
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-radius: 0 0 10px 10px;
+        }
+
+        .quiz-card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin-top: 20px;
+        }
+
+        .vignette {
+            font-size: 1.15rem;
+            font-weight: 600;
+            line-height: 1.6;
+            margin-bottom: 25px;
+            border-left: 5px solid var(--secondary);
+            padding-left: 15px;
+        }
+
+        .options-grid { display: grid; gap: 12px; }
+
+        .opt {
+            padding: 15px;
+            border: 2px solid #eee;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+            background: #fff;
+            font-weight: 500;
+            text-align: left;
+        }
+
+        .opt:hover { background: #f0f4ff; border-color: var(--primary); }
+        .opt.selected { background: var(--primary); color: white; border-color: var(--primary); }
+
+        #rationale-area {
+            margin-top: 20px;
+            padding: 20px;
+            background: #e7f3ff;
+            border-left: 5px solid var(--primary);
+            border-radius: 8px;
+            display: none;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            transition: 0.3s;
+        }
+
+        .btn-start { background: var(--primary); color: white; }
+        .btn-next { background: var(--success); color: white; }
+        .btn-rationale { background: var(--accent); color: #333; }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+
+        .score-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin: 20px auto;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="welcome-screen" class="screen active">
+        <div class="welcome-card">
+            <h1>SCFHS NURSING MOCK V3</h1>
+            <p>High-Level Clinical Vignettes | Maternal & Child Health (MCH)  (Level 4 Difficulty)</p>
+            <input type="text" id="candidate-name" placeholder="Enter Full Name">
+            <br>
+            <button class="btn btn-start" onclick="startExam()">Start Examination</button>
+        </div>
+    </div>
+
+    <div id="exam-screen" class="screen">
+        <div class="exam-header">
+            <div id="display-name">Candidate</div>
+            <div id="progress-text">Q 1/120</div>
+            <div id="timer-text">00:00</div>
+        </div>
+
+        <div class="quiz-card">
+            <div id="vignette" class="vignette">Loading question...</div>
+            <div id="options" class="options-grid"></div>
+
+            <div id="rationale-area"></div>
+
+            <div style="margin-top: 30px; display: flex; gap: 10px;">
+                <button class="btn btn-rationale" id="rat-btn" onclick="showRationale()" disabled>Show Rationale</button>
+                <button class="btn btn-next" id="next-btn" onclick="nextQuestion()" disabled>Next Question</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="result-screen" class="screen">
+        <div class="result-card">
+            <h2>Results Summary</h2>
+            <div id="score-display" class="score-circle">0%</div>
+            <p id="feedback-text"></p>
+            <button class="btn btn-start" onclick="location.reload()">Restart</button>
+        </div>
+    </div>
+
+<script>
+    // DATA SOURCE (Replace/Add your 1-120 items here)
+    const rawQuestions = [
+{
+            id: 1,
+            v: "A 32-week pregnant patient is admitted with severe abdominal pain and a rigid, board-like abdomen. The nurse notes dark vaginal bleeding and fetal bradycardia. What is the priority nursing action?",
+            a: "Perform a sterile vaginal examination to check for dilation.",
+            b: "Start an immediate IV infusion and prepare for emergency Cesarean section.",
+            c: "Place the patient in a Trendelenburg position.",
+            d: "Administer a dose of Oxytocin to accelerate labor.",
+            k: "B",
+            str: "STR: Performing a vaginal exam (A) to see how far labor has progressed.",
+            scfhs: "SCFHS: (B) 'Safe Action'. These signs indicate Abruptio Placentae (solusio plasenta). (A) is 'Unsafe' as it can worsen bleeding, and (D) is 'Fatal' in this scenario."
+        },
+        {
+            id: 2,
+            v: "A nurse is caring for a newborn 2 hours after birth. The infant has a heart rate of 90 bpm, gasping respirations, and central cyanosis. What is the immediate intervention?",
+            a: "Administer blow-by oxygen via a mask.",
+            b: "Provide Positive Pressure Ventilation (PPV) with a bag-mask device.",
+            c: "Perform chest compressions at a 3:1 ratio.",
+            d: "Dry the infant and stimulate the soles of the feet.",
+            k: "B",
+            str: "STR: Giving blow-by oxygen (A) as the first step for cyanosis.",
+            scfhs: "SCFHS: (B) 'Safe Action' (NRP Guidelines). If the heart rate is <100 bpm or there is apnea/gasping, PPV is the priority. (C) is only for HR <60 bpm."
+        },
+        {
+            id: 3,
+            v: "A patient in active labor has an umbilical cord protruding from the vagina after the rupture of membranes. What is the first action the nurse should take?",
+            a: "Attempt to push the cord back into the uterus.",
+            b: "Place the patient in a knee-chest or Trendelenburg position.",
+            c: "Cover the cord with a dry sterile dressing.",
+            d: "Encourage the patient to push with the next contraction.",
+            k: "B",
+            str: "STR: Pushing the cord back (A) to protect it from the environment.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Position changes help relieve cord compression by the fetal head. (A) is 'Unsafe' (causes vasospasm). (D) is 'Fatal' (increases compression)."
+        },
+        {
+            id: 4,
+            v: "A 4-year-old child with Tetralogy of Fallot becomes acutely cyanotic and dyspneic while playing (Tet Spell). What is the nurse's first intervention?",
+            a: "Administer IV Morphine as prescribed.",
+            b: "Place the child in a knee-chest position.",
+            c: "Increase the oxygen flow to 10L/min.",
+            d: "Prepare for immediate intubation.",
+            k: "B",
+            str: "STR: Increasing oxygen (C) to treat the cyanosis immediately.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The knee-chest position increases systemic vascular resistance, forcing more blood into the lungs. This is the first-line treatment for a 'Tet Spell'."
+        },
+        {
+            id: 5,
+            v: "A patient at 38 weeks gestation is receiving IV Magnesium Sulfate for preeclampsia. The nurse finds the patient's urine output has been 40 mL over the last 4 hours. What is the priority?",
+            a: "Increase the IV fluid rate to 150 mL/hr.",
+            b: "Stop the Magnesium infusion and notify the physician.",
+            c: "Administer a dose of Furosemide.",
+            d: "Encourage the patient to drink more water.",
+            k: "B",
+            str: "STR: Increasing the IV rate (A) to improve kidney perfusion.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Magnesium is excreted solely by the kidneys. Low urine output (<30 mL/hr) leads to toxic accumulation. (A) is 'Unsafe' (risk of pulmonary edema)."
+        },
+        {
+            id: 6,
+            v: "During a postpartum assessment, the nurse notes the fundus is boggy and displaced to the right of the umbilicus. What is the most likely cause?",
+            a: "Uterine atony.",
+            b: "A full bladder.",
+            c: "Retained placental fragments.",
+            d: "Endometritis.",
+            k: "B",
+            str: "STR: Suspecting uterine atony (A) because the fundus is boggy.",
+            scfhs: "SCFHS: (B) 'Safe Action'. A displaced fundus to the right is the hallmark of a full bladder, which prevents the uterus from contracting. Empty the bladder first."
+        },
+        {
+            id: 7,
+            v: "A 6-month-old infant is admitted with severe dehydration due to diarrhea. Which assessment finding is most concerning to the nurse?",
+            a: "Depressed anterior fontanelle.",
+            b: "Absent tears when crying.",
+            c: "Capillary refill of 5 seconds and lethargy.",
+            d: "Dry mucous membranes.",
+            k: "C",
+            str: "STR: Focusing on the depressed fontanelle (A) as it is a classic sign.",
+            scfhs: "SCFHS: (C) 'Safe Action'. Lethargy and prolonged capillary refill indicate hypovolemic shock. While (A) and (B) are signs of dehydration, (C) is life-threatening."
+        },
+        {
+            id: 8,
+            v: "A nurse is teaching a mother about 'Sudden Infant Death Syndrome' (SIDS) prevention. Which statement indicates the need for further teaching?",
+            a: "I will place my baby on their back to sleep.",
+            b: "I will keep the crib free of soft blankets and toys.",
+            c: "I will use a firm mattress for the baby.",
+            d: "I will keep the baby’s room warm to prevent a cold.",
+            k: "D",
+            str: "STR: Thinking that blankets are okay (B) if the room is cold.",
+            scfhs: "SCFHS: (D) 'Unsafe Action'. Overheating is a significant risk factor for SIDS. The room should be at a comfortable temperature, and the baby should not be overdressed."
+        },
+        {
+            id: 9,
+            v: "A child with Nephrotic Syndrome is receiving Prednisolone. Which nursing intervention is essential to include in the plan of care?",
+            a: "Encouraging a high-sodium diet.",
+            b: "Daily weight monitoring and abdominal girth measurement.",
+            c: "Strict bed rest for 24 hours a day.",
+            d: "Limiting protein intake significantly.",
+            k: "B",
+            str: "STR: Restricting all activity (C) to reduce metabolic demand.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Nephrotic syndrome causes massive edema and ascites. Monitoring weight and girth is the most accurate way to assess fluid shifts."
+        },
+        {
+            id: 10,
+            v: "A pregnant patient in the second trimester complains of frequent 'dizzy spells' when lying on her back. What is the best advice?",
+            a: "This is a sign of gestational diabetes; see a doctor.",
+            b: "Turn to your left side to improve blood flow to the heart.",
+            c: "Increase your caffeine intake to raise your blood pressure.",
+            d: "Lie flat on your back and elevate your legs.",
+            k: "B",
+            str: "STR: Elevating the legs while lying on the back (D) to improve return.",
+            scfhs: "SCFHS: (B) 'Safe Action'. This is Supine Hypotensive Syndrome caused by the heavy uterus compressing the vena cava. Side-lying (left) resolves the compression."
+        },
+        {
+            id: 11,
+            v: "A 2-year-old is suspected of having 'Iron Poisoning' after swallowing a bottle of supplements. Which medication should the nurse expect to be ordered?",
+            a: "Activated charcoal.",
+            b: "Deferoxamine.",
+            c: "N-acetylcysteine.",
+            d: "Atropine.",
+            k: "B",
+            str: "STR: Giving activated charcoal (A) for all types of poisoning.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Deferoxamine is the specific chelating agent for iron. (A) is ineffective for iron. (C) is for Acetaminophen, (D) for organophosphates."
+        },
+        {
+            id: 12,
+            v: "A nurse is assessing a child with 'Epiglottitis'. The nurse notes the child is drooling and has a muffled voice. What is the most critical NPSG-related action?",
+            a: "Assess the throat using a tongue depressor.",
+            b: "Keep emergency intubation equipment at the bedside.",
+            c: "Place the child in a prone position.",
+            d: "Start an IV line in the child's arm immediately.",
+            k: "B",
+            str: "STR: Checking the throat (A) to see the level of inflammation.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Any agitation (like IV starts or throat exams) can trigger total airway closure. Safety requires having an airway kit ready at all times."
+        },
+        {
+            id: 13,
+            v: "A patient is 10 minutes postpartum. The nurse notes a sudden gush of blood and the umbilical cord lengthens at the vaginal opening. What does this indicate?",
+            a: "Uterine inversion.",
+            b: "Placental separation.",
+            c: "Postpartum hemorrhage.",
+            d: "Retained placenta.",
+            k: "B",
+            str: "STR: Suspecting hemorrhage (C) due to the gush of blood.",
+            scfhs: "SCFHS: (B) 'Safe Action'. These are the classic signs of the third stage of labor completion (placental delivery). (A) would involve a visible mass and shock."
+        },
+        {
+            id: 14,
+            v: "A newborn is born to a mother who is Hepatitis B positive. What is the priority nursing action within 12 hours of birth?",
+            a: "Administer only the Hepatitis B vaccine.",
+            b: "Administer Hepatitis B vaccine and Hepatitis B Immune Globulin (HBIG).",
+            c: "Isolate the baby from the mother for 48 hours.",
+            d: "Start the baby on oral antiviral medications.",
+            k: "B",
+            str: "STR: Just giving the vaccine (A) to start the immunity process.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The combination of the vaccine and HBIG provides both active and passive immunity to prevent vertical transmission."
+        },
+        {
+            id: 15,
+            v: "A 3-year-old child with sickle cell anemia is admitted with a 'Vaso-occlusive Crisis'. What is the priority nursing intervention?",
+            a: "Administering cold compresses to the painful joints.",
+            b: "High-volume IV hydration and oxygen therapy.",
+            c: "Restricting all fluid intake.",
+            d: "Administering oral iron supplements.",
+            k: "B",
+            str: "STR: Using cold compresses (A) to reduce swelling in the joints.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Hydration reduces blood viscosity and 'un-clumps' the sickled cells. (A) is 'Unsafe' as cold causes vasoconstriction and worsens the crisis."
+        },
+        {
+            id: 16,
+            v: "A nurse is caring for a patient with 'Pica' during pregnancy. Which laboratory value should the nurse monitor most closely?",
+            a: "Blood glucose.",
+            b: "Hemoglobin and Hematocrit.",
+            c: "Urine protein.",
+            d: "Serum Calcium.",
+            k: "B",
+            str: "STR: Monitoring blood glucose (A) for gestational diabetes.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Pica (eating non-food items like clay/ice) is strongly associated with Iron Deficiency Anemia."
+        },
+        {
+            id: 17,
+            v: "A child is admitted with suspected 'Hirschsprung’s Disease'. Which assessment finding is most characteristic?",
+            a: "Steatorrhea (fatty stools).",
+            b: "Ribbon-like, foul-smelling stools.",
+            c: "Projectile vomiting.",
+            d: "Currant-jelly stools.",
+            k: "B",
+            str: "STR: Identifying fatty stools (A) as the primary sign.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Hirschsprung’s involves a lack of nerves in the colon, leading to narrow, ribbon-like stools. (A) is for Celiac disease or Cystic Fibrosis."
+        },
+        {
+            id: 18,
+            v: "A patient at 30 weeks gestation is diagnosed with 'Gestational Diabetes'. What is the primary risk to the fetus if the mother's blood sugar is not controlled?",
+            a: "Intrauterine growth restriction (IUGR).",
+            b: "Fetal macrosomia (excessive birth weight).",
+            c: "Low birth weight.",
+            d: "Congenital hip dysplasia.",
+            k: "B",
+            str: "STR: Suspecting IUGR (A) because the mother is sick.",
+            scfhs: "SCFHS: (B) 'Safe Action'. High maternal glucose crosses the placenta, causing the fetus to produce insulin (a growth hormone), leading to an oversized baby."
+        },
+        {
+            id: 19,
+            v: "A mother brings her 2-month-old infant to the clinic for a check-up. The nurse notes the infant cannot roll over. What is the correct interpretation?",
+            a: "The infant has a significant developmental delay.",
+            b: "This is a normal finding for this age.",
+            c: "The infant needs immediate physical therapy.",
+            d: "The mother is not stimulating the baby enough.",
+            k: "B",
+            str: "STR: Reporting a delay (A) since rolling usually happens early.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Rolling over typically occurs between 4 and 6 months. A 2-month-old is not expected to perform this skill yet."
+        },
+        {
+            id: 20,
+            v: "A nurse is preparing to administer 'Surfactant' to a preterm neonate with Respiratory Distress Syndrome (RDS). How is this medication administered?",
+            a: "Intramuscular injection into the vastus lateralis.",
+            b: "Endotracheal tube (ET tube) instillation.",
+            c: "Intravenous bolus over 10 minutes.",
+            d: "Oral drops followed by a feeding.",
+            k: "B",
+            str: "STR: Giving an IM injection (A) for fast systemic absorption.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Surfactant must reach the lungs directly via the ET tube to reduce surface tension in the alveoli."
+        },
+     {
+            id: 21,
+            v: "A patient at 34 weeks gestation is admitted with 'Preterm Labor'. The physician orders Betamethasone. What is the primary purpose of this medication?",
+            a: "To stop uterine contractions and delay delivery.",
+            b: "To promote fetal lung maturity by increasing surfactant production.",
+            c: "To prevent maternal hypertension.",
+            d: "To treat a suspected intrauterine infection.",
+            k: "B",
+            str: "STR: To stop the labor (A) as it is a common preterm medication.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Betamethasone is a corticosteroid given to the mother to reduce the risk of Respiratory Distress Syndrome in the preterm neonate."
+        },
+        {
+            id: 22,
+            v: "A 4-year-old child is diagnosed with 'Acute Glomerulonephritis'. Which assessment finding should the nurse expect?",
+            a: "Hypotension and clear urine.",
+            b: "Periorbital edema and 'cola-colored' (dark) urine.",
+            c: "Profuse watery diarrhea.",
+            d: "Increased appetite and weight loss.",
+            k: "B",
+            str: "STR: Suspecting hypotension (A) due to kidney issues.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Acute Glomerulonephritis (often post-streptococcal) causes hematuria (cola-colored) and fluid retention (edema/hypertension)."
+        },
+        {
+            id: 23,
+            v: "A nurse is caring for a patient who is 6 hours postpartum. The nurse notes the patient has saturated one perineal pad in 15 minutes. What is the priority action?",
+            a: "Call the physician immediately.",
+            b: "Massage the fundus and check for bladder distension.",
+            c: "Increase the IV fluid rate.",
+            d: "Administer a dose of pain medication.",
+            k: "B",
+            str: "STR: Calling the doctor (A) as this is a hemorrhage emergency.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Saturation of a pad in <15-30 mins is a sign of PPH. Massaging a boggy fundus is the first nursing intervention to stimulate contraction."
+        },
+        {
+            id: 24,
+            v: "A newborn has a 1-minute Apgar score of 4. What is the most appropriate nursing interpretation?",
+            a: "The newborn is in good condition and requires only routine care.",
+            b: "The newborn is experiencing severe distress and needs immediate resuscitation.",
+            c: "The newborn is in fair condition but needs some assistance.",
+            d: "The Apgar score is invalid at 1 minute.",
+            k: "B",
+            str: "STR: Fair condition (C) since the score is not zero.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Scores 0-3 indicate severe distress; 4-6 indicate moderate difficulty (assistance needed); 7-10 are stable. A 4 requires urgent intervention."
+        },
+        {
+            id: 25,
+            v: "A child with 'Cystic Fibrosis' is receiving Pancreatic Enzymes. When should the nurse instruct the parents to administer this medication?",
+            a: "Once a day in the morning.",
+            b: "With every meal and snack.",
+            c: "Only when the child has a bowel movement.",
+            d: "Two hours after eating.",
+            k: "B",
+            str: "STR: Once a day (A) for consistent blood levels.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Pancreatic enzymes must be present in the duodenum when food arrives to facilitate the absorption of fats and proteins."
+        },
+        {
+            id: 26,
+            v: "A patient at 36 weeks gestation presents with painless, bright red vaginal bleeding. What condition should the nurse suspect?",
+            a: "Abruptio Placentae.",
+            b: "Placenta Previa.",
+            c: "Uterine Rupture.",
+            d: "Normal bloody show.",
+            k: "B",
+            str: "STR: Suspecting Abruptio Placentae (A) because it is a common late-pregnancy bleed.",
+            scfhs: "SCFHS: (B) 'Safe Action'. 'Painless' bright red bleeding is the hallmark of Placenta Previa. 'Painful' dark bleeding is characteristic of Abruptio Placentae."
+        },
+        {
+            id: 27,
+            v: "A 2-year-old child is hospitalized with 'Laryngotracheobronchitis' (Croup). Which sign indicates the child's condition is worsening?",
+            a: "Loud barking cough.",
+            b: "Increased suprasternal and intercostal retractions.",
+            c: "Temperature of 38.0°C.",
+            d: "The child is crying for the mother.",
+            k: "B",
+            str: "STR: The loud cough (A) being the scariest symptom.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Retractions indicate that the child is using accessory muscles to breathe, signaling impending respiratory failure."
+        },
+        {
+            id: 28,
+            v: "A postpartum patient who is breastfeeding develops mastitis. Which instruction is a priority?",
+            a: "Stop breastfeeding from the affected breast immediately.",
+            b: "Continue breastfeeding or pump frequently to empty the breast.",
+            c: "Apply cold ice packs to stop milk production.",
+            d: "Limit fluid intake to reduce breast swelling.",
+            k: "B",
+            str: "STR: Stopping breastfeeding (A) to prevent the baby from getting the infection.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Emptying the breast is key to treating mastitis. The infection is in the tissue, not the milk, so it is safe for the baby to nurse."
+        },
+        {
+            id: 29,
+            v: "A 12-year-old child with Type 1 Diabetes is shaky, pale, and sweaty after a gym class. What should the nurse do first?",
+            a: "Administer 10 units of Regular Insulin SC.",
+            b: "Give 15 grams of fast-acting carbohydrates (e.g., orange juice).",
+            c: "Call the parents to ask what the child ate.",
+            d: "Ask the child to lie down and rest.",
+            k: "B",
+            str: "STR: Giving Insulin (A) because the child has diabetes.",
+            scfhs: "SCFHS: (B) 'Safe Action'. These are classic signs of hypoglycemia. (A) would be 'Fatal'. Always treat 'Low' before 'High' in an emergency."
+        },
+        {
+            id: 30,
+            v: "A nurse is caring for a neonate with 'Tracheoesophageal Fistula' (TEF). Which clinical sign is most characteristic?",
+            a: "Abdominal distension and constipation.",
+            b: "Excessive salivation, choking, and cyanosis during feeding.",
+            c: "Projectile vomiting.",
+            d: "Jaundice within the first 24 hours.",
+            k: "B",
+            str: "STR: Abdominal distension (A) due to air in the stomach.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The '3 Cs' of TEF are Coughing, Choking, and Cyanosis (especially during feedings). This is an airway-protection priority."
+        },
+        {
+            id: 31,
+            v: "A patient is in the second stage of labor. The fetal head is delivered, but the shoulders are stuck (Shoulder Dystocia). What is the nurse's priority maneuver?",
+            a: "Apply fundal pressure to push the baby out.",
+            b: "Perform the McRoberts maneuver (flexing legs against abdomen).",
+            c: "Ask the mother to stop pushing and wait.",
+            d: "Administer a bolus of Oxytocin.",
+            k: "B",
+            str: "STR: Applying fundal pressure (A) to help the doctor.",
+            scfhs: "SCFHS: (B) 'Safe Action'. (A) is 'STRICTLY FORBIDDEN' as it can further impact the shoulder and rupture the uterus. McRoberts is the first-line intervention."
+        },
+        {
+            id: 32,
+            v: "A child has just returned from a 'Tonsillectomy'. Which assessment finding is the most sensitive sign of post-operative hemorrhage?",
+            a: "A decrease in blood pressure.",
+            b: "Frequent, continuous swallowing.",
+            c: "Bright red emesis.",
+            d: "Complaints of a sore throat.",
+            k: "B",
+            str: "STR: Checking for low blood pressure (A) as it is a sign of shock.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Frequent swallowing indicates the child is swallowing blood from the surgical site. (A) is a late sign of shock in children."
+        },
+        {
+            id: 33,
+            v: "A nurse is assessing a newborn with 'Developmental Dysplasia of the Hip' (DDH). Which finding is expected?",
+            a: "Asymmetrical gluteal skin folds.",
+            b: "Lengthening of the affected limb.",
+            c: "Symmetrical leg abduction.",
+            d: "Absence of a clicking sound during the Ortolani maneuver.",
+            k: "A",
+            str: "STR: Lengthening of the leg (B) due to the dislocation.",
+            scfhs: "SCFHS: (A) 'Safe Action'. DDH presents with asymmetrical folds and shortening of the limb (not lengthening). A 'click' or 'clunk' would be present (positive Ortolani)."
+        },
+        {
+            id: 34,
+            v: "A pregnant patient at 12 weeks gestation has severe, persistent vomiting and a 5% weight loss. What is the most likely diagnosis?",
+            a: "Morning sickness.",
+            b: "Hyperemesis Gravidarum.",
+            c: "Gestational Hypertension.",
+            d: "Cholecystitis.",
+            k: "B",
+            str: "STR: Morning sickness (A) as it is normal in the first trimester.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Hyperemesis goes beyond normal nausea, leading to dehydration, electrolyte imbalance, and significant weight loss."
+        },
+        {
+            id: 35,
+            v: "A child with 'Hemophilia A' bumps his knee and it begins to swell. What is the priority nursing action?",
+            a: "Perform active range of motion to prevent stiffness.",
+            b: "Apply RICE (Rest, Ice, Compression, Elevation) and notify the provider.",
+            c: "Apply a warm heating pad to improve circulation.",
+            d: "Administer oral Aspirin for the pain.",
+            k: "B",
+            str: "STR: Range of motion (A) to keep the joint moving.",
+            scfhs: "SCFHS: (B) 'Safe Action'. (A) and (C) worsen bleeding. (D) is 'Unsafe' (anti-platelet effect). Factor VIII replacement would also be a medical priority."
+        },
+        {
+            id: 36,
+            v: "A 15-year-old girl is admitted with 'Anorexia Nervosa'. Which clinical finding is the most life-threatening?",
+            a: "Amenorrhea (absence of periods).",
+            b: "Bradycardia and electrolyte imbalances (low potassium).",
+            c: "Lanugo (fine hair) on the back.",
+            d: "Preoccupation with food calories.",
+            k: "B",
+            str: "STR: Amenorrhea (A) because it affects reproductive health.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Cardiac arrhythmias due to electrolyte shifts are the most common cause of death in Anorexia patients."
+        },
+        {
+            id: 37,
+            v: "A nurse is caring for a patient receiving an Oxytocin infusion for labor induction. The nurse notes 6 contractions in a 10-minute period. What is the first action?",
+            a: "Increase the Oxytocin rate to speed up labor.",
+            b: "Stop or decrease the Oxytocin infusion.",
+            c: "Place the patient in a supine position.",
+            d: "Document this as a normal finding.",
+            k: "B",
+            str: "STR: Documentation (D) because labor is progressing well.",
+            scfhs: "SCFHS: (B) 'Safe Action'. This is 'Uterine Tachysystole' (more than 5 contractions in 10 mins). It can cause fetal distress due to reduced placental perfusion."
+        },
+        {
+            id: 38,
+            v: "A 2-year-old child is admitted with 'Otitis Media'. Which anatomical factor contributes to the high frequency of this infection in toddlers?",
+            a: "A long, curved Eustachian tube.",
+            b: "A short, straight, and horizontal Eustachian tube.",
+            c: "Small ear canals.",
+            d: "Immature eardrums.",
+            k: "B",
+            str: "STR: Small ear canals (C) that get blocked easily.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The toddler's Eustachian tube allows easier entry of bacteria from the nasopharynx into the middle ear."
+        },
+        {
+            id: 39,
+            v: "A patient at 28 weeks gestation has a Prothrombin Time (PT) and aPTT that are significantly prolonged, and she is bleeding from her gums. What should the nurse suspect?",
+            a: "Normal changes of pregnancy.",
+            b: "Disseminated Intravascular Coagulation (DIC).",
+            c: "Iron Deficiency Anemia.",
+            d: "Gestational Diabetes.",
+            k: "B",
+            str: "STR: Iron deficiency (C) causing thin blood.",
+            scfhs: "SCFHS: (B) 'Safe Action'. DIC is a life-threatening complication often triggered by Abruption, Preeclampsia, or fetal demise. It causes simultaneous clotting and bleeding."
+        },
+        {
+            id: 40,
+            v: "A newborn is suspected of having 'Trisomy 21' (Down Syndrome). Which physical characteristic supports this?",
+            a: "High-pitched cry and jitteriness.",
+            b: "Transverse palmar crease (Simian crease) and hypotonia.",
+            c: "Long, thin fingers and high stature.",
+            d: "Cleft lip and palate.",
+            k: "B",
+            str: "STR: High-pitched cry (A) indicating neurological issues.",
+            scfhs: "SCFHS: (B) 'Safe Action'. (A) is seen in Neonatal Abstinence Syndrome. (B) is a classic physical marker for Down Syndrome."
+        },
+        {
+            id: 41,
+            v: "A nurse is teaching a parent about 'Celiac Disease'. Which food should be strictly avoided?",
+            a: "Rice and corn.",
+            b: "Wheat, barley, and rye.",
+            c: "Milk and cheese.",
+            d: "Chicken and fish.",
+            k: "B",
+            str: "STR: Milk and cheese (C) as they are hard to digest.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Celiac is an intolerance to gluten. (A) is a safe alternative. (C) is for Lactose Intolerance."
+        },
+        {
+            id: 42,
+            v: "A 3-year-old child is found with an empty bottle of 'Acetaminophen'. What is the specific antidote for this poisoning?",
+            a: "Vitamin K.",
+            b: "N-acetylcysteine (Mucomyst).",
+            c: "Flumazenil.",
+            d: "Naloxone.",
+            k: "B",
+            str: "STR: Naloxone (D) as it is the most common antidote for drugs.",
+            scfhs: "SCFHS: (B) 'Safe Action'. (A) is for Warfarin, (C) for Benzodiazepines, and (D) for Opioids."
+        },
+        {
+            id: 43,
+            v: "A nurse is assessing a child with 'Wilms' Tumor' (Nephroblastoma). What is a critical safety precaution during the physical exam?",
+            a: "Auscultating the lungs every hour.",
+            b: "Avoid palpating the abdomen.",
+            c: "Checking the child's hearing.",
+            d: "Measuring the child's head circumference.",
+            k: "B",
+            str: "STR: Deep palpation (B) to determine the size of the tumor.",
+            scfhs: "SCFHS: (B) 'Safe Action' (NPSG: Patient Safety). Palpating the abdomen can cause the encapsulated tumor to rupture and spread cancer cells throughout the abdomen."
+        },
+        {
+            id: 44,
+            v: "A patient at 36 weeks pregnant is diagnosed with 'Mild Preeclampsia'. Which instruction should the nurse provide for home care?",
+            a: "Restrict all fluid intake to 500 mL/day.",
+            b: "Monitor for headaches, blurred vision, and epigastric pain.",
+            c: "Perform vigorous exercise to lower blood pressure.",
+            d: "Switch to a high-sodium diet.",
+            k: "B",
+            str: "STR: Restricting fluids (A) to prevent edema.",
+            scfhs: "SCFHS: (B) 'Safe Action'. These symptoms indicate the preeclampsia is worsening into 'Severe' or 'HELLP Syndrome'. Fluid restriction is not recommended."
+        },
+        {
+            id: 45,
+            v: "An infant is born with 'Spina Bifida' (Myelomeningocele). What is the priority nursing action before surgery?",
+            a: "Place the infant in a supine position.",
+            b: "Cover the sac with a sterile, moist, non-adherent dressing.",
+            c: "Apply a tight diaper to protect the sac.",
+            d: "Feed the infant a high-calorie formula.",
+            k: "B",
+            str: "STR: Placing the infant on their back (A) for comfort.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Keeping the sac moist prevents drying and infection. (A) and (C) would cause pressure/rupture of the sac, leading to meningitis."
+        },
+        {
+            id: 46,
+            v: "A nurse is caring for a 1-day-old neonate. The nurse notes the infant's skin is yellow (jaundice). What type of jaundice is this considered?",
+            a: "Physiological jaundice.",
+            b: "Pathological jaundice.",
+            c: "Breast-milk jaundice.",
+            d: "Normal newborn glow.",
+            k: "B",
+            str: "STR: Physiological jaundice (A) because most newborns get it.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Jaundice within the first 24 hours is always pathological (usually hemolytic disease). Physiological jaundice appears after 24 hours."
+        },
+        {
+            id: 47,
+            v: "A patient in labor is receiving an Epidural. The nurse notes the maternal BP has dropped from 120/80 to 90/60. What is the priority action?",
+            a: "Turn the patient to the right side.",
+            b: "Increase the IV fluid rate and administer oxygen.",
+            c: "Notify the family that everything is normal.",
+            d: "Stop the patient from pushing.",
+            k: "B",
+            str: "STR: Turning to the right side (A).",
+            scfhs: "SCFHS: (B) 'Safe Action'. Maternal hypotension is a common side effect of epidurals. Lateral positioning (left is preferred) and IV fluids improve venous return."
+        },
+        {
+            id: 48,
+            v: "A child is admitted with 'Osteomyelitis'. Which treatment should the nurse anticipate?",
+            a: "A short 3-day course of oral antibiotics.",
+            b: "Long-term (4-6 weeks) IV antibiotic therapy.",
+            c: "Immediate amputation of the affected limb.",
+            d: "Application of a warm compress and rest only.",
+            k: "B",
+            str: "STR: Oral antibiotics (A) to treat the infection quickly.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Bone infections are difficult to treat and require extended IV therapy, often through a PICC line."
+        },
+        {
+            id: 49,
+            v: "A pregnant patient with 'Rheumatic Heart Disease' is in labor. What is the best position to reduce cardiac workload?",
+            a: "Supine with legs elevated.",
+            b: "Semi-Fowler's with a side tilt.",
+            c: "Prone position.",
+            d: "High-Fowler's with no movement.",
+            k: "B",
+            str: "STR: Supine position (A) to facilitate nursing care.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Positioning the mother upright and tilted prevents vena cava compression and reduces the burden on the heart during contractions."
+        },
+        {
+            id: 50,
+            v: "A 5-year-old child is being discharged after a 'Myringotomy' with tube placement. What should the nurse include in the discharge teaching?",
+            a: "It is okay to swim in lakes without earplugs.",
+            b: "Avoid getting water in the ears during bathing.",
+            c: "The tubes will stay in the ears forever.",
+            d: "The child will have significant hearing loss now.",
+            k: "B",
+            str: "STR: Encouraging swimming (A) as the tubes protect the ears.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Water entering the tubes can lead to infection. (C) is false as they usually fall out naturally within 6-12 months."
+        },
+      {
+            id: 51,
+            v: "A patient at 32 weeks gestation is diagnosed with 'HELLP Syndrome'. Which laboratory results are consistent with this diagnosis?",
+            a: "High Hemoglobin, Low Liver enzymes, High Platelets.",
+            b: "Hemolysis, Elevated Liver enzymes, and Low Platelets.",
+            c: "Low Glucose, High Sodium, Low Potassium.",
+            d: "High White Blood Cell count and positive blood culture.",
+            k: "B",
+            str: "STR: Checking for infection (D) because the patient is sick.",
+            scfhs: "SCFHS: (B) 'Safe Action'. HELLP is a severe form of preeclampsia. (H)emolysis, (E)levated (L)iver enzymes, and (L)ow (P)latelets. This is a multi-system emergency.",
+        },
+        {
+            id: 52,
+            v: "A 2-year-old child is brought to the clinic for 'Failure to Thrive'. The nurse notes a 'salty' taste when the mother kisses the child. What diagnostic test is expected?",
+            a: "Glucose Tolerance Test.",
+            b: "Sweat Chloride Test.",
+            c: "Barium Swallow.",
+            d: "Chest X-ray.",
+            k: "B",
+            str: "STR: Doing a Barium Swallow (C) to check for digestive issues.",
+            scfhs: "SCFHS: (B) 'Safe Action'. A salty taste on the skin is a classic sign of Cystic Fibrosis. The Sweat Chloride test is the gold standard for diagnosis.",
+        },
+        {
+            id: 53,
+            v: "A nurse is caring for a patient in labor who is 'HBV' positive. Which procedure should the nurse avoid to reduce the risk of vertical transmission?",
+            a: "External fetal monitoring.",
+            b: "Internal fetal scalp electrodes.",
+            c: "Administering IV fluids.",
+            d: "Encouraging breathing techniques.",
+            k: "B",
+            str: "STR: Avoiding IV fluids (C) to prevent blood exposure.",
+            scfhs: "SCFHS: (B) 'Unsafe Action'. Any procedure that breaks the fetal skin (like scalp electrodes) increases the risk of the baby contracting the mother's Hepatitis B or HIV.",
+        },
+        {
+            id: 54,
+            v: "A child with 'Type 1 Diabetes' is found unconscious with deep, rapid respirations (Kussmaul) and a fruity breath odor. What is the priority intervention?",
+            a: "Give a glass of orange juice.",
+            b: "Administer IV Regular Insulin and Normal Saline.",
+            c: "Place the child in a prone position.",
+            d: "Administer oral Metformin.",
+            k: "B",
+            str: "STR: Giving orange juice (A) in case it is hypoglycemia.",
+            scfhs: "SCFHS: (B) 'Safe Action'. These are signs of Diabetic Ketoacidosis (DKA). (A) would worsen the severe hyperglycemia and acidosis.",
+        },
+        {
+            id: 55,
+            v: "A 28-week-old neonate is in the NICU. The nurse notes the infant has 'Apnea' episodes lasting 25 seconds accompanied by bradycardia. What is the first nursing action?",
+            a: "Start chest compressions.",
+            b: "Provide gentle tactile stimulation (rubbing the back or flicking the feet).",
+            c: "Intubate the neonate immediately.",
+            d: "Call the parents to the bedside.",
+            k: "B",
+            str: "STR: Starting compressions (A) because the heart rate is dropping.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Apnea of prematurity often responds to simple tactile stimulation. If this fails, then PPV or more aggressive measures are taken.",
+        },
+        {
+            id: 56,
+            v: "A pregnant patient with 'Mitral Valve Stenosis' is in the active phase of labor. Which medication is most likely to be used to prevent fluid overload?",
+            a: "Oxytocin bolus.",
+            b: "Furosemide.",
+            c: "Magnesium Sulfate.",
+            d: "Terbutaline.",
+            k: "B",
+            str: "STR: Giving Oxytocin (A) to keep the labor moving.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Cardiac patients are at risk for pulmonary edema during the fluid shifts of labor. Diuretics help manage the volume.",
+        },
+        {
+            id: 57,
+            v: "A child is diagnosed with 'Laryngomalacia'. The mother is concerned about the 'noisy breathing'. What is the most appropriate advice?",
+            a: "The child needs immediate surgery on the vocal cords.",
+            b: "The condition usually resolves on its own by age 18-24 months.",
+            c: "The child should never be placed in a supine position.",
+            d: "Stop breastfeeding immediately.",
+            k: "B",
+            str: "STR: Surgery (A) to widen the airway.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Laryngomalacia (soft larynx) is the most common cause of stridor in infants and usually improves as the cartilage hardens.",
+        },
+        {
+            id: 58,
+            v: "A patient who is 2 hours postpartum has a fundus that is firm, but she continues to have a steady trickle of bright red vaginal blood. What is the likely cause?",
+            a: "Uterine atony.",
+            b: "Vaginal or cervical laceration.",
+            c: "Retained placental fragments.",
+            d: "Disseminated Intravascular Coagulation (DIC).",
+            k: "B",
+            str: "STR: Suspecting uterine atony (A) as it's the #1 cause of bleeding.",
+            scfhs: "SCFHS: (B) 'Safe Action'. If the fundus is *firm* but bleeding continues, it's not atony (which causes a boggy fundus). It's likely a tear (laceration) in the birth canal.",
+        },
+        {
+            id: 59,
+            v: "A child with 'Kawasaki Disease' is in the acute phase. Which assessment is the priority for detecting the most dangerous complication?",
+            a: "Monitoring for a strawberry tongue.",
+            b: "Echocardiogram to monitor for coronary artery aneurysms.",
+            c: "Checking for skin peeling on the fingers.",
+            d: "Daily weights for edema.",
+            k: "B",
+            str: "STR: Checking the strawberry tongue (A) as it is the most visible sign.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Kawasaki disease causes systemic vasculitis. Coronary artery damage is the most life-threatening risk. (A) and (C) are diagnostic but not fatal.",
+        },
+        {
+            id: 60,
+            v: "A nurse is teaching a mother about the 'Moro Reflex'. Which description indicates the reflex is being elicited correctly?",
+            a: "The infant turns their head toward a touch on the cheek.",
+            b: "The infant's arms abduct and extend, then adduct in an 'embrace' when startled.",
+            c: "The infant's toes fan out when the sole of the foot is stroked.",
+            d: "The infant makes stepping movements when held upright.",
+            k: "B",
+            str: "STR: Turning the head (A) which is the rooting reflex.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The Moro (startle) reflex is a key neurological assessment. Absence or asymmetry can indicate CNS damage or fractured humerus/clavicle.",
+        },
+        {
+            id: 61,
+            v: "A 4-year-old child is admitted for a 'Cardiac Catheterization'. Which post-procedure nursing action is a priority?",
+            a: "Keep the affected leg straight for 4-8 hours.",
+            b: "Encourage the child to run around to improve circulation.",
+            c: "Allow the child to eat a heavy meal immediately.",
+            d: "Remove the pressure dressing every hour to look at the site.",
+            k: "A",
+            str: "STR: Removing the dressing (D) to check for infection.",
+            scfhs: "SCFHS: (A) 'Safe Action'. Keeping the leg straight prevents arterial bleeding and hematoma at the puncture site. (D) is 'Unsafe' as it increases infection and bleeding risk.",
+        },
+        {
+            id: 62,
+            v: "A patient at 30 weeks gestation is found to have 'Polyhydramnios' (excessive amniotic fluid). Which fetal condition is associated with this?",
+            a: "Renal agenesis (Potter's syndrome).",
+            b: "Esophageal atresia.",
+            c: "Intrauterine growth restriction (IUGR).",
+            d: "Post-term pregnancy.",
+            k: "B",
+            str: "STR: Renal agenesis (A) as it affects fluid production.",
+            scfhs: "SCFHS: (B) 'Safe Action'. If the fetus cannot swallow (esophageal atresia), fluid builds up. (A) causes *Oligohydramnios* (low fluid) because the fetus cannot produce urine.",
+        },
+        {
+            id: 63,
+            v: "A child with 'Acute Rheumatic Fever' has developed 'Chorea' (involuntary movements). What is the priority nursing intervention?",
+            a: "Administering IV fluids.",
+            b: "Providing a safe environment and seizure precautions.",
+            c: "Restricting the child's protein intake.",
+            d: "Encouraging the child to write in a journal.",
+            k: "B",
+            str: "STR: Encouraging writing (D) to improve fine motor skills.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Chorea involves sudden, aimless movements. Safety is the priority. (D) is 'Unsafe' as it will frustrate the child due to lack of control.",
+        },
+        {
+            id: 64,
+            v: "A patient in labor is 8 cm dilated. She is breathing rapidly and complains of tingling in her fingers. What is the nurse's first action?",
+            a: "Administer oxygen at 10L/min.",
+            b: "Have the patient breathe into a paper bag or cupped hands.",
+            c: "Perform a vaginal exam to check for crowning.",
+            d: "Notify the physician that the patient is having a stroke.",
+            k: "B",
+            str: "STR: Giving oxygen (A) since the patient is tingling.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Tingling (paresthesia) and rapid breathing indicate hyperventilation (respiratory alkalosis). Re-breathing CO2 corrects the imbalance.",
+        },
+        {
+            id: 65,
+            v: "A neonate is born with 'Gastroschisis' (bowel protruding through the abdominal wall). What is the priority nursing action?",
+            a: "Attempt to push the bowel back into the abdomen.",
+            b: "Cover the exposed bowel with a sterile, moist, non-adherent dressing and plastic wrap.",
+            c: "Feed the neonate immediately to keep them calm.",
+            d: "Place the neonate in a prone position.",
+            k: "B",
+            str: "STR: Pushing the bowel back (A) to prevent infection.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Protecting the bowel from drying and infection is critical. (A) is 'Unsafe' and should only be done by a surgeon in a controlled environment.",
+        },
+        {
+            id: 66,
+            v: "A nurse is teaching a parent about 'Febrile Seizures'. Which statement is correct?",
+            a: "Febrile seizures always lead to epilepsy in adulthood.",
+            b: "They are usually benign and occur during a rapid rise in temperature.",
+            c: "The child must take anti-seizure medication every day for 5 years.",
+            d: "If a seizure occurs, put a spoon in the child's mouth.",
+            k: "B",
+            str: "STR: It leads to epilepsy (A) so the parent should be worried.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Febrile seizures are common in children 6 months to 5 years and rarely cause long-term damage. (D) is 'Unsafe' (risk of injury).",
+        },
+        {
+            id: 67,
+            v: "A patient at 24 weeks gestation is diagnosed with an 'Incompetent Cervix'. Which procedure should the nurse anticipate?",
+            a: "Amniocentesis.",
+            b: "Cervical Cerclage (McDonald procedure).",
+            c: "External Cephalic Version.",
+            d: "Elective induction of labor.",
+            k: "B",
+            str: "STR: Amniocentesis (A) to check for infections.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Cerclage involves suturing the cervix shut to prevent premature dilation and miscarriage.",
+        },
+        {
+            id: 68,
+            v: "A 10-year-old child with 'Hemophilia A' is bleeding into his elbow joint. Which medication is contraindicated?",
+            a: "Acetaminophen.",
+            b: "Ibuprofen or Aspirin.",
+            c: "Factor VIII concentrate.",
+            d: "Desmopressin (DDAVP).",
+            k: "B",
+            str: "STR: Desmopressin (D) as it is too strong for a child.",
+            scfhs: "SCFHS: (B) 'Unsafe Action'. NSAIDs and Aspirin inhibit platelet aggregation, which is dangerous in a patient who already lacks clotting factors.",
+        },
+        {
+            id: 69,
+            v: "A newborn is being screened for 'Phenylketonuria' (PKU). What is the most important requirement for this test?",
+            a: "The baby must be at least 24 hours old and have ingested protein (milk/formula).",
+            b: "The baby must be NPO (nothing by mouth) for 6 hours.",
+            c: "The test must be done within 1 hour of birth.",
+            d: "The mother must be taking iron supplements.",
+            k: "A",
+            str: "STR: The test must be done right after birth (C).",
+            scfhs: "SCFHS: (A) 'Safe Action'. PKU is a metabolic disorder. To detect it, the infant must first ingest phenylalanine (found in milk) so the blood level can be measured.",
+        },
+        {
+            id: 70,
+            v: "A nurse is assessing a patient 24 hours after a 'Cesarean Section'. The patient's left calf is warm, red, and swollen. What is the first action?",
+            a: "Massage the calf to improve blood flow.",
+            b: "Apply a cold compress and encourage walking.",
+            c: "Keep the patient on bed rest and notify the provider.",
+            d: "Measure the patient's temperature.",
+            k: "C",
+            str: "STR: Massaging the calf (A) to get rid of the pain.",
+            scfhs: "SCFHS: (C) 'Safe Action'. These are signs of DVT. (A) and (B) are 'Unsafe' as they could dislodge the clot and cause a Pulmonary Embolism.",
+        },
+        {
+            id: 71,
+            v: "A child with 'Scabies' is prescribed Permethrin cream. How should the nurse instruct the parent to apply it?",
+            a: "Apply only to the visible bumps on the hands.",
+            b: "Apply to the entire body from the neck down and leave on for 8-14 hours.",
+            c: "Apply a thin layer to the face and scalp only.",
+            d: "Wash it off after 30 minutes.",
+            k: "B",
+            str: "STR: Applying it only to the itchy spots (A).",
+            scfhs: "SCFHS: (B) 'Safe Action'. Scabies mites burrow under the skin. The treatment must cover the whole body to ensure all mites and eggs are killed.",
+        },
+        {
+            id: 72,
+            v: "A neonate is born with 'Choanal Atresia'. What is a key clinical sign?",
+            a: "Cyanosis that improves when the baby cries.",
+            b: "Continuous coughing and choking.",
+            c: "A large, protruding tongue.",
+            d: "Bleeding from the umbilical cord.",
+            k: "A",
+            str: "STR: Continuous coughing (B) because it's an airway issue.",
+            scfhs: "SCFHS: (A) 'Safe Action'. Newborns are obligatory nose breathers. Choanal atresia (blocked nasal passage) causes cyanosis at rest that clears when the baby opens its mouth to cry.",
+        },
+        {
+            id: 73,
+            v: "A pregnant patient with 'Thrombophlebitis' is receiving Heparin. Which laboratory test will monitor the effectiveness of this therapy?",
+            a: "PT/INR.",
+            b: "aPTT.",
+            c: "Complete Blood Count.",
+            d: "Urinalysis.",
+            k: "B",
+            str: "STR: PT/INR (A) as it is the most common blood test.",
+            scfhs: "SCFHS: (B) 'Safe Action'. (A) is for Warfarin (which is contraindicated in pregnancy because it crosses the placenta). Heparin is monitored by aPTT.",
+        },
+        {
+            id: 74,
+            v: "A 5-year-old child has 'Pediculosis Capitis' (head lice). What is the priority teaching for the parents?",
+            a: "Shave the child's head immediately.",
+            b: "Seal non-washable items in plastic bags for 2 weeks.",
+            c: "The child can never return to school.",
+            d: "Give the child antibiotics.",
+            k: "B",
+            str: "STR: Shaving the head (A) to remove the lice quickly.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Shaving is unnecessary and traumatic. Sealing items suffocates the lice. Also, emphasize using a fine-tooth nit comb.",
+        },
+        {
+            id: 75,
+            v: "A nurse is caring for a patient who just gave birth to a stillborn infant. What is the most therapeutic nursing action?",
+            a: "Tell the mother 'You can have another baby soon'.",
+            b: "Avoid mentioning the baby to prevent further sadness.",
+            c: "Allow the parents to hold the baby if they wish and provide a memento (e.g., foot prints).",
+            d: "Ask the parents to leave the room so the body can be removed quickly.",
+            k: "C",
+            str: "STR: Removing the body quickly (D) to help the parents forget.",
+            scfhs: "SCFHS: (C) 'Safe Action' (Ethics/Empathy). Acknowledging the loss and providing memories is essential for the grieving process. (A) and (D) are non-therapeutic.",
+        },
+      {
+            id: 76,
+            v: "A nurse is caring for a patient in labor who is receiving Oxytocin. The nurse notes 'Late Decelerations' on the fetal heart rate monitor. What is the priority action?",
+            a: "Increase the Oxytocin infusion rate.",
+            b: "Turn the patient to the left side and administer oxygen.",
+            c: "Place the patient in a supine position.",
+            d: "Encourage the patient to push harder.",
+            k: "B",
+            str: "STR: Increasing the Oxytocin (A) to finish the labor quickly.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Late decelerations indicate uteroplacental insufficiency. The first steps are to stop Oxytocin, reposition the mother, and provide oxygen to improve fetal oxygenation.",
+        },
+        {
+            id: 77,
+            v: "A 2-year-old child is brought to the clinic with 'Fifth Disease' (Erythema Infectiosum). Which clinical finding should the nurse expect?",
+            a: "A high fever followed by a seizure.",
+            b: "A 'slapped-cheek' appearance on the face.",
+            c: "Koplik spots in the mouth.",
+            d: "Painless swelling of the parotid glands.",
+            k: "B",
+            str: "STR: Koplik spots (C) which are typical for viral rashes.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Fifth disease is caused by Parvovirus B19 and is characterized by a distinctive red rash on the cheeks. (C) is for Measles.",
+        },
+        {
+            id: 78,
+            v: "A patient who is 34 weeks pregnant is diagnosed with 'PPROM' (Preterm Premature Rupture of Membranes). What is the primary nursing goal?",
+            a: "Encouraging frequent ambulation to start labor.",
+            b: "Monitoring for signs of infection (chorioamnionitis).",
+            c: "Checking for cervical dilation every hour.",
+            d: "Providing a high-protein diet.",
+            k: "B",
+            str: "STR: Checking for dilation (C) to see if labor is starting.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Once membranes rupture prematurely, the risk of ascending infection is high. (C) is 'Unsafe' as it increases the risk of introducing bacteria.",
+        },
+        {
+            id: 79,
+            v: "A child is admitted with 'Intussusception'. While waiting for surgery, the child passes a normal, brown stool. What is the nurse's priority action?",
+            a: "Document the finding and continue preparing for surgery.",
+            b: "Notify the physician immediately, as the intussusception may have reduced itself.",
+            c: "Administer a laxative to ensure the bowel is clear.",
+            d: "Increase the IV fluid rate.",
+            k: "B",
+            str: "STR: Continuing surgery prep (A) because the bowel is still blocked.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Passage of a normal stool often indicates that the telescoped bowel has returned to its normal position, potentially making surgery unnecessary.",
+        },
+        {
+            id: 80,
+            v: "A nurse is assessing a neonate born at 30 weeks gestation. Which finding is characteristic of a preterm infant?",
+            a: "Deep creases covering the entire sole of the foot.",
+            b: "Abundant lanugo and minimal breast tissue.",
+            c: "A thick layer of subcutaneous fat.",
+            d: "Firm ear cartilage that recoils quickly.",
+            k: "B",
+            str: "STR: Deep creases on the foot (A) because the baby is small.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Preterm infants have thin skin, lots of lanugo (fine hair), and very few creases on their soles. (A) and (D) are signs of a full-term infant.",
+        },
+        {
+            id: 81,
+            v: "A patient with 'Placenta Accreta' has just delivered. What is the nurse most concerned about in the immediate postpartum period?",
+            a: "Severe hemorrhage due to failure of the placenta to separate.",
+            b: "Neonatal jaundice.",
+            c: "Elevated blood pressure.",
+            d: "Sudden weight loss.",
+            k: "A",
+            str: "STR: Elevated blood pressure (C) from the stress of delivery.",
+            scfhs: "SCFHS: (A) 'Safe Action'. Placenta accreta occurs when the placenta attaches too deeply into the uterine wall, making it difficult to detach and leading to life-threatening bleeding.",
+        },
+        {
+            id: 82,
+            v: "A 4-year-old child is scheduled for a 'Cardiac Catheterization'. Which nursing assessment is critical before the procedure?",
+            a: "Assessing for allergies to iodine or shellfish.",
+            b: "Checking the child's height and weight.",
+            c: "Evaluating the child's favorite toys.",
+            d: "Checking the child's blood type.",
+            k: "A",
+            str: "STR: Checking height and weight (B) for medication dosing.",
+            scfhs: "SCFHS: (A) 'Safe Action' (NPSG: Patient Safety). Contrast dye used in catheterization is often iodine-based. An allergy can lead to anaphylaxis during the procedure.",
+        },
+        {
+            id: 83,
+            v: "A nurse is teaching a mother of a child with 'Sickle Cell Anemia' about preventing crises. What is the most important instruction?",
+            a: "Limit the child's fluid intake to 500 mL/day.",
+            b: "Avoid high altitudes and keep the child well-hydrated.",
+            c: "Encourage high-intensity competitive sports.",
+            d: "Give the child extra iron supplements every day.",
+            k: "B",
+            str: "STR: Restricting fluids (A) to prevent edema.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Low oxygen (high altitude) and dehydration are major triggers for sickling of the cells and vaso-occlusive crises.",
+        },
+        {
+            id: 84,
+            v: "A patient at 36 weeks gestation has 'Umbilical Cord Prolapse'. The nurse is holding the fetal head off the cord. What should the nurse instruct the patient to do?",
+            a: "Push as hard as possible to deliver the baby.",
+            b: "Pant or take short breaths and do not push.",
+            c: "Lie flat on her back and relax.",
+            d: "Hold her breath and bear down (Valsalva maneuver).",
+            k: "B",
+            str: "STR: Pushing hard (A) to get the baby out before the cord is crushed.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Pushing increases the pressure of the fetal head on the cord. Panting helps prevent the urge to push while preparing for emergency surgery.",
+        },
+        {
+            id: 85,
+            v: "A child is admitted with 'Tetralogy of Fallot'. Which defect is NOT part of this condition?",
+            a: "Ventricular Septal Defect (VSD).",
+            b: "Pulmonary Stenosis.",
+            c: "Atrial Septal Defect (ASD).",
+            d: "Overriding Aorta.",
+            k: "C",
+            str: "STR: Overriding Aorta (D) because it sounds like a different category.",
+            scfhs: "SCFHS: (C) 'Safe Action'. The four defects are VSD, Pulmonary Stenosis, Overriding Aorta, and Right Ventricular Hypertrophy. ASD (C) is a separate defect.",
+        },
+        {
+            id: 86,
+            v: "A nurse is caring for a patient who had an 'Episiotomy'. Which intervention is best for the first 24 hours to reduce swelling?",
+            a: "Applying warm sitz baths.",
+            b: "Applying ice packs to the perineum.",
+            c: "Encouraging the patient to sit on a hard chair.",
+            d: "Applying a heating pad.",
+            k: "B",
+            str: "STR: Warm sitz baths (A) for immediate comfort.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Cold (ice) is used in the first 24 hours for vasoconstriction and edema reduction. Warmth (A) is used after 24 hours to promote healing.",
+        },
+        {
+            id: 87,
+            v: "A neonate is born with 'Imperforate Anus'. Which nursing assessment is a priority?",
+            a: "Measuring the head circumference.",
+            b: "Checking for the passage of meconium in the first 24-48 hours.",
+            c: "Auscultating for a heart murmur.",
+            d: "Checking for a gag reflex.",
+            k: "B",
+            str: "STR: Auscultating the heart (C) for associated defects.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Failure to pass meconium is a primary sign of an imperforate anus or other intestinal obstructions.",
+        },
+        {
+            id: 88,
+            v: "A 14-year-old girl with 'Scoliosis' is wearing a Milwaukee brace. Which statement indicates she understands the teaching?",
+            a: "I will wear the brace over a thin cotton T-shirt to protect my skin.",
+            b: "I only need to wear the brace for 2 hours a day.",
+            c: "I should apply lotion under the brace to keep my skin soft.",
+            d: "I can take the brace off whenever I feel tired.",
+            k: "A",
+            str: "STR: Applying lotion (C) to prevent the brace from rubbing.",
+            scfhs: "SCFHS: (A) 'Safe Action'. Wearing a T-shirt prevents skin breakdown. Lotions (C) should be avoided as they can soften the skin and lead to more irritation.",
+        },
+        {
+            id: 89,
+            v: "A nurse is assessing a child with 'Hydrocephalus' who has a Ventriculoperitoneal (VP) shunt. The child is suddenly vomiting and is very irritable. What does this suggest?",
+            a: "The child has a stomach flu.",
+            b: "Increased intracranial pressure due to shunt malfunction.",
+            c: "The child is hungry.",
+            d: "A normal reaction to the shunt.",
+            k: "B",
+            str: "STR: The child has a flu (A) because of the vomiting.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Vomiting, irritability, and a bulging fontanelle are classic signs of shunt failure or infection leading to increased ICP.",
+        },
+        {
+            id: 90,
+            v: "A patient who is 12 weeks pregnant has a 'Hydatidiform Mole' removed. What is the most important teaching regarding future pregnancy?",
+            a: "Wait 2 weeks before trying to get pregnant again.",
+            b: "Use reliable contraception and avoid pregnancy for at least 1 year.",
+            c: "There are no restrictions on future pregnancies.",
+            d: "You should have a tubal ligation immediately.",
+            k: "B",
+            str: "STR: Waiting 2 weeks (A) for the body to heal.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Pregnancy would raise hCG levels, making it impossible to tell if the levels are rising due to a new baby or because of choriocarcinoma.",
+        },
+        {
+            id: 91,
+            v: "A child is admitted with 'Acute Asthma'. Which clinical finding is a sign of impending respiratory failure?",
+            a: "Wheezing on expiration.",
+            b: "A 'silent chest' (absence of breath sounds).",
+            c: "Coughing up clear mucus.",
+            d: "An SpO2 of 95%.",
+            k: "B",
+            str: "STR: Loud wheezing (A) indicating the airway is very narrow.",
+            scfhs: "SCFHS: (B) 'Safe Action'. A 'silent chest' means there is no longer enough air moving to create a wheeze. This is a life-threatening emergency.",
+        },
+        {
+            id: 92,
+            v: "A 3-day-old neonate is being breastfed. The mother says, 'My baby's stools are greenish-yellow and seedy.' How should the nurse respond?",
+            a: "This is a sign of a gastrointestinal infection.",
+            b: "This is a normal transition from meconium to breast milk stools.",
+            c: "You should stop breastfeeding and use formula.",
+            d: "The baby is not getting enough milk.",
+            k: "B",
+            str: "STR: Suspecting infection (A) because of the green color.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Transitional stools (greenish-brown) followed by yellow/seedy stools (breast milk) are normal developmental findings.",
+        },
+        {
+            id: 93,
+            v: "A nurse is caring for a patient with 'Abruptio Placentae'. Which complication is the patient at highest risk for?",
+            a: "Gestational diabetes.",
+            b: "Disseminated Intravascular Coagulation (DIC).",
+            c: "Hypothyroidism.",
+            d: "Polycythemia.",
+            k: "B",
+            str: "STR: Gestational diabetes (A) due to hormonal changes.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Abruptio placentae releases thromboplastin into the maternal circulation, which can trigger the clotting/bleeding cascade of DIC.",
+        },
+        {
+            id: 94,
+            v: "A 1-year-old child is being evaluated for 'Iron Deficiency Anemia'. Which dietary recommendation is best?",
+            a: "Switch to whole cow's milk immediately.",
+            b: "Limit cow's milk and increase iron-fortified cereals and meats.",
+            c: "Give the child only apple juice.",
+            d: "Restrict all solid foods and stick to formula.",
+            k: "B",
+            str: "STR: Switching to whole milk (A) for more calcium.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Excessive cow's milk intake (more than 24 oz/day) is a leading cause of iron deficiency in toddlers because it displaces iron-rich foods.",
+        },
+        {
+            id: 95,
+            v: "A patient in labor is 4 cm dilated and her membranes have just ruptured. What is the nurse's first priority?",
+            a: "Checking the maternal blood pressure.",
+            b: "Assessing the fetal heart rate (FHR).",
+            c: "Measuring the mother's temperature.",
+            d: "Calling the delivery room.",
+            k: "B",
+            str: "STR: Checking the temperature (C) to look for infection.",
+            scfhs: "SCFHS: (B) 'Safe Action'. When membranes rupture, there is a risk of umbilical cord prolapse. Changes in the FHR (bradycardia) are the first sign of cord compression.",
+        },
+        {
+            id: 96,
+            v: "A child with 'Type 1 Diabetes' is found unconscious with a blood glucose of 30 mg/dL. What should the nurse administer?",
+            a: "Oral orange juice with sugar.",
+            b: "Glucagon IM or IV Dextrose.",
+            c: "10 units of Regular Insulin.",
+            d: "A high-protein snack.",
+            k: "B",
+            str: "STR: Oral orange juice (A) since it's the fastest source of sugar.",
+            scfhs: "SCFHS: (B) 'Safe Action'. An unconscious patient cannot swallow and is at high risk for aspiration. (B) is the safe, emergency route for severe hypoglycemia.",
+        },
+        {
+            id: 97,
+            v: "A newborn is born with 'Gastroschisis'. What is the difference between this and an 'Omphalocele'?",
+            a: "In Gastroschisis, the organs are covered by a sac.",
+            b: "In Gastroschisis, the organs are exposed without a protective sac.",
+            c: "Omphalocele is always smaller.",
+            d: "There is no difference.",
+            k: "B",
+            str: "STR: In Gastroschisis, the organs are covered by a sac (A).",
+            scfhs: "SCFHS: (B) 'Safe Action'. Gastroschisis involves an abdominal wall defect (usually to the right of the umbilicus) where the bowel is exposed directly to amniotic fluid.",
+        },
+        {
+            id: 98,
+            v: "A patient who is 38 weeks pregnant is in 'Latent Phase' labor. She wants to know when she can have an epidural. What is the nurse's best response?",
+            a: "You can have it right now.",
+            b: "Usually, it is given when you are in active labor (4-7 cm) to avoid slowing progress.",
+            c: "You have to wait until you are 10 cm dilated.",
+            d: "Epidurals are not allowed for normal labor.",
+            k: "B",
+            str: "STR: Giving it right now (A) to manage the pain early.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Giving an epidural too early (in the latent phase) can slow down labor and increase the risk of medical interventions.",
+        },
+        {
+            id: 99,
+            v: "A child is admitted with 'Hemophilic Hemarthrosis' (bleeding into the joint). What is the priority nursing intervention?",
+            a: "Apply heat to the joint to promote absorption of blood.",
+            b: "Immobilize the joint and apply ice.",
+            c: "Encourage active range of motion exercises.",
+            d: "Administer Aspirin for pain.",
+            k: "B",
+            str: "STR: Applying heat (A) to help the blood reabsorb.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Heat (A) and Aspirin (D) worsen bleeding. Immobilization and cold (B) help control the hemorrhage and reduce pain.",
+        },
+        {
+            id: 100,
+            v: "A nurse is teaching parents of a newborn with 'Phenylketonuria' (PKU). Which dietary instruction is correct?",
+            a: "The baby must be on a diet low in phenylalanine (low protein).",
+            b: "The baby should only eat meat and eggs.",
+            c: "PKU can be cured with a high-sugar diet.",
+            d: "No special diet is needed after the first year.",
+            k: "A",
+            str: "STR: Eating more meat and eggs (B) for growth.",
+            scfhs: "SCFHS: (A) 'Safe Action'. PKU is a metabolic disorder where the body cannot break down the amino acid phenylalanine. A strict low-protein diet is required for life.",
+        },
+      {
+            id: 101,
+            v: "A patient at 36 weeks gestation is undergoing a 'Non-Stress Test' (NST). The nurse notes two fetal heart rate accelerations of 15 bpm lasting 15 seconds over a 20-minute period. How should the nurse document this?",
+            a: "Non-reactive NST; notify the provider.",
+            b: "Reactive NST; this is a normal and reassuring finding.",
+            c: "Equivocal result; repeat the test in 1 hour.",
+            d: "Fetal distress; prepare for immediate delivery.",
+            k: "B",
+            str: "STR: Documenting it as non-reactive (A) because the heart rate should stay steady.",
+            scfhs: "SCFHS: (B) 'Safe Action'. A reactive NST (2 or more accelerations in 20 mins) indicates fetal well-being and adequate oxygenation."
+        },
+        {
+            id: 102,
+            v: "A 4-year-old child is admitted with 'Acute Lymphocytic Leukemia' (ALL) and is receiving chemotherapy. Which laboratory value is the priority for the nurse to monitor?",
+            a: "Serum Sodium.",
+            b: "Absolute Neutrophil Count (ANC).",
+            c: "Serum Albumin.",
+            d: "Blood Urea Nitrogen (BUN).",
+            k: "B",
+            str: "STR: Monitoring the BUN (D) to check for kidney damage from chemo.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Chemotherapy causes severe bone marrow suppression. A low ANC indicates the child is at extreme risk for life-threatening opportunistic infections."
+        },
+        {
+            id: 103,
+            v: "A patient at 32 weeks gestation is admitted with 'Placenta Previa' and stable vital signs. Which medication should the nurse expect to be ordered to improve neonatal outcomes?",
+            a: "Oxytocin.",
+            b: "Betamethasone.",
+            c: "Nifedipine.",
+            d: "Warfarin.",
+            k: "B",
+            str: "STR: Giving Nifedipine (C) to stop any potential labor.",
+            scfhs: "SCFHS: (B) 'Safe Action'. For preterm patients with placenta previa, steroids like Betamethasone are given to accelerate fetal lung maturity in case of early delivery."
+        },
+        {
+            id: 104,
+            v: "A newborn is diagnosed with 'Biliary Atresia'. Which clinical finding should the nurse expect?",
+            a: "Persistent jaundice and 'clay-colored' (acholic) stools.",
+            b: "High fever and diarrhea.",
+            c: "Rapid weight gain.",
+            d: "Excessive hunger.",
+            k: "A",
+            str: "STR: High fever (B) as it is an inflammatory condition.",
+            scfhs: "SCFHS: (A) 'Safe Action'. Biliary atresia is a blockage in the bile ducts. This leads to conjugated hyperbilirubinemia (jaundice) and a lack of bile in the stool, making it pale or clay-colored."
+        },
+        {
+            id: 105,
+            v: "A nurse is caring for a patient who just delivered a 4.5 kg baby. The nurse notes the patient's fundus is soft and the mother is bleeding heavily. What is the priority intervention?",
+            a: "Apply a warm compress to the abdomen.",
+            b: "Perform firm fundal massage.",
+            c: "Place the patient in a prone position.",
+            d: "Encourage the mother to walk around.",
+            k: "B",
+            str: "STR: Applying a warm compress (A) to relax the muscles.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Uterine atony (common with large babies) is the most frequent cause of PPH. Fundal massage is the first-line nursing action to stimulate uterine contraction."
+        },
+        {
+            id: 106,
+            v: "A 10-year-old child with 'Hemophilia' is bleeding into the elbow joint. Which nursing intervention is contraindicated?",
+            a: "Elevating the affected limb.",
+            b: "Applying passive Range of Motion (ROM) exercises during the acute phase.",
+            c: "Applying an ice pack.",
+            d: "Administering Factor VIII concentrate.",
+            k: "B",
+            str: "STR: Elevating the limb (A) as it might restrict blood flow further.",
+            scfhs: "SCFHS: (B) 'Unsafe Action'. ROM exercises during active bleeding can cause further tissue damage and increase hemorrhage. Exercises should only begin after the bleeding has stopped."
+        },
+        {
+            id: 107,
+            v: "A nurse is assessing a neonate with 'Hypoplastic Left Heart Syndrome'. Which finding is expected before the ductus arteriosus closes?",
+            a: "Strong, bounding pulses in all extremities.",
+            b: "Cyanosis that worsens as the ductus closes.",
+            c: "High blood pressure in the arms.",
+            d: "Normal skin color.",
+            k: "B",
+            str: "STR: Strong pulses (A) showing the heart is overworking.",
+            scfhs: "SCFHS: (B) 'Safe Action'. HLHS is a ductal-dependent lesion. Once the ductus closes, systemic circulation fails, leading to severe cyanosis, shock, and death without intervention."
+        },
+        {
+            id: 108,
+            v: "A patient at 38 weeks gestation has 'Severe Preeclampsia'. The nurse notes the patient is suddenly complaining of a severe headache and seeing 'spots' (scotomata). What is the priority?",
+            a: "Turn off the lights and allow the patient to sleep.",
+            b: "Prepare for a potential seizure and notify the physician.",
+            c: "Administer a dose of Acetaminophen.",
+            d: "Re-check the blood pressure in 1 hour.",
+            k: "B",
+            str: "STR: Giving Acetaminophen (C) for the headache.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Cerebral symptoms like headache and visual changes indicate worsening CNS irritability and are precursors to an Eclamptic seizure."
+        },
+        {
+            id: 109,
+            v: "A 6-year-old child is being treated for 'Osteosarcoma'. Which part of the body is most commonly affected by this tumor?",
+            a: "The small bones of the hands.",
+            b: "The long bones, such as the distal femur or proximal tibia.",
+            c: "The vertebrae.",
+            d: "The skull.",
+            k: "B",
+            str: "STR: The skull (D) due to rapid growth in childhood.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Osteosarcoma is the most common bone cancer in children, usually occurring in the metaphysis of long bones during growth spurts."
+        },
+        {
+            id: 110,
+            v: "A nurse is caring for a preterm infant in the NICU. What is the priority nursing intervention to prevent 'Retinopathy of Prematurity' (ROP)?",
+            a: "Keeping the infant in total darkness at all times.",
+            b: "Carefully monitoring and maintaining oxygen saturations at prescribed levels.",
+            c: "Administering high doses of Vitamin A.",
+            d: "Limiting the infant's fluid intake.",
+            k: "B",
+            str: "STR: Keeping the infant in darkness (A) to protect the eyes.",
+            scfhs: "SCFHS: (B) 'Safe Action' (NPSG: Patient Safety). High levels of oxygen (Hyperoxia) are a primary risk factor for ROP, which can lead to permanent blindness in preterm infants."
+        },
+        {
+            id: 111,
+            v: "A patient with 'Gestational Hypertension' is being discharged. Which instruction is the most critical for safety?",
+            a: "Increase your salt intake to maintain blood volume.",
+            b: "Report any sudden swelling of the face and hands.",
+            c: "Vigorous exercise will help lower your blood pressure.",
+            d: "You only need to see the doctor once a month.",
+            k: "B",
+            str: "STR: Increasing salt intake (A) to prevent dehydration.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Facial/hand edema is a sign of worsening fluid retention and progression toward Preeclampsia."
+        },
+        {
+            id: 112,
+            v: "A 3-year-old child is admitted with 'Nephrotic Syndrome'. The nurse notes significant scrotal edema. What is the best nursing intervention for this?",
+            a: "Apply a tight, restrictive diaper.",
+            b: "Provide scrotal support using a folded towel or sling.",
+            c: "Apply a warm heating pad to the area.",
+            d: "Massage the area to move the fluid.",
+            k: "B",
+            str: "STR: Applying a tight diaper (A) to provide compression.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Edematous tissue is fragile. Scrotal support helps reduce discomfort and prevents skin breakdown without causing restrictive trauma."
+        },
+        {
+            id: 113,
+            v: "A patient at 24 weeks gestation is diagnosed with 'Incompetent Cervix'. Which procedure is commonly performed to prevent preterm birth?",
+            a: "Amniocentesis.",
+            b: "Cervical Cerclage.",
+            c: "External Cephalic Version.",
+            d: "Vacuum extraction.",
+            k: "B",
+            str: "STR: Amniocentesis (A) to check for infection.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Cerclage involves placing a suture around the cervix to keep it closed until near term."
+        },
+        {
+            id: 114,
+            v: "A child is admitted with 'Appendicitis' and suddenly says, 'I feel much better, the pain is gone!' What should the nurse suspect?",
+            a: "The child is recovering without surgery.",
+            b: "The appendix has ruptured.",
+            c: "The child is trying to go home early.",
+            d: "The antibiotic dose was very effective.",
+            k: "B",
+            str: "STR: The child is recovering (A) since the pain stopped.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Sudden relief of pain in appendicitis is a classic sign of rupture, which can lead to life-threatening peritonitis."
+        },
+        {
+            id: 115,
+            v: "A nurse is caring for a newborn with 'Fetal Alcohol Syndrome' (FAS). Which assessment finding is most characteristic?",
+            a: "Macrosomia (large body).",
+            b: "Microcephaly, thin upper lip, and short palpebral fissures.",
+            c: "Polydactyly (extra fingers).",
+            d: "Hypertonia and high birth weight.",
+            k: "B",
+            str: "STR: Macrosomia (A) because the alcohol has high calories.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Alcohol is a teratogen that causes distinct facial dysmorphology and growth restriction (Microcephaly)."
+        },
+        {
+            id: 116,
+            v: "A patient at 40 weeks gestation is in labor. The nurse notes 'Early Decelerations' on the monitor. What is the nurse's interpretation?",
+            a: "Uteroplacental insufficiency; immediate action needed.",
+            b: "Fetal head compression; this is a normal finding.",
+            c: "Umbilical cord compression; change maternal position.",
+            d: "Fetal hypoxia; prepare for C-section.",
+            k: "B",
+            str: "STR: Cord compression (C) because the heart rate is dropping.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Early decelerations mirror the contraction and are caused by head compression during labor. They are not associated with fetal distress."
+        },
+        {
+            id: 117,
+            v: "A 2-year-old child has swallowed a coin. It is currently located in the 'upper esophagus'. What is the priority?",
+            a: "Administer a laxative to help it pass.",
+            b: "Immediate endoscopic removal.",
+            c: "Give the child a piece of bread to push the coin down.",
+            d: "Wait 48 hours for a repeat X-ray.",
+            k: "B",
+            str: "STR: Giving bread (C) to help the coin move into the stomach.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Foreign bodies in the esophagus are an airway and perforation risk and must be removed urgently."
+        },
+        {
+            id: 118,
+            v: "A nurse is caring for a patient who is 'HBsAg positive' (Hepatitis B carrier) and just delivered. What is the correct protocol for the newborn?",
+            a: "No treatment until the baby is 6 months old.",
+            b: "Administer the Hep B vaccine and HBIG within 12 hours of birth.",
+            c: "The baby should not be breastfed under any circumstances.",
+            d: "Only the vaccine is needed.",
+            k: "B",
+            str: "STR: No treatment (A) until the baby's immune system is ready.",
+            scfhs: "SCFHS: (B) 'Safe Action'. This combination provides both active and passive immunity to prevent transmission from the mother."
+        },
+        {
+            id: 119,
+            v: "A child with 'Vesicoureteral Reflux' (VUR) is being discharged. What is the most important teaching point to prevent renal scarring?",
+            a: "Encourage the child to hold their urine as long as possible.",
+            b: "Ensure strict adherence to prophylactic antibiotic therapy and regular follow-up.",
+            c: "Limit the child's protein intake.",
+            d: "Avoid all forms of physical exercise.",
+            k: "B",
+            str: "STR: Holding urine (A) to strengthen the bladder muscles.",
+            scfhs: "SCFHS: (B) 'Safe Action'. VUR allows bacteria to travel easily to the kidneys. Prophylactic antibiotics are key to preventing chronic pyelonephritis."
+        },
+        {
+            id: 120,
+            v: "A patient at 30 weeks gestation is diagnosed with 'Intrauterine Fetal Demise' (IUFD). What is the nurse's priority for the mother's safety?",
+            a: "Planning a celebratory party to distract the mother.",
+            b: "Monitoring for signs of DIC (bleeding from IV sites/gums).",
+            c: "Encouraging her to get pregnant again immediately.",
+            d: "Restricting her visitors.",
+            k: "B",
+            str: "STR: Restricting visitors (D) to give her privacy.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Retaining a dead fetus can trigger the release of thromboplastin, leading to Disseminated Intravascular Coagulation (DIC), a life-threatening emergency."
+        }
+   // TERUSKAN SAMPAI 100 DENGAN FORMAT YANG SAMA
+   ];
+
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let timerInterval;
+    let secondsElapsed = 0;
+    let selectedOption = null;
+
+    function startExam() {
+        const nameInput = document.getElementById('candidate-name').value;
+        if (!nameInput) return alert("Please enter your name");
+        
+        document.getElementById('display-name').innerText = "Nurse: " + nameInput;
+        document.getElementById('welcome-screen').classList.remove('active');
+        document.getElementById('exam-screen').classList.add('active');
+        
+        startTimer();
+        loadQuestion();
+    }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            secondsElapsed++;
+            let mins = Math.floor(secondsElapsed / 60);
+            let secs = secondsElapsed % 60;
+            document.getElementById('timer-text').innerText = 
+                `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }, 1000);
+    }
+
+    function loadQuestion() {
+        const q = rawQuestions[currentQuestionIndex];
+        selectedOption = null;
+        
+        document.getElementById('progress-text').innerText = `Q ${currentQuestionIndex + 1}/${rawQuestions.length}`;
+        document.getElementById('vignette').innerText = q.v;
+        document.getElementById('rationale-area').style.display = 'none';
+        document.getElementById('next-btn').disabled = true;
+        document.getElementById('rat-btn').disabled = true;
+
+        const optionsDiv = document.getElementById('options');
+        optionsDiv.innerHTML = '';
+
+        const letters = ['A', 'B', 'C', 'D'];
+        const choiceTexts = [q.a, q.b, q.c, q.d];
+
+        choiceTexts.forEach((text, index) => {
+            const button = document.createElement('button');
+            button.className = 'opt';
+            button.innerText = `${letters[index]}. ${text}`;
+            button.onclick = () => selectChoice(button, letters[index]);
+            optionsDiv.appendChild(button);
+        });
+    }
+
+    function selectChoice(element, letter) {
+        const allOpts = document.querySelectorAll('.opt');
+        allOpts.forEach(opt => opt.classList.remove('selected'));
+        element.classList.add('selected');
+        
+        selectedOption = letter;
+        document.getElementById('next-btn').disabled = false;
+        document.getElementById('rat-btn').disabled = false;
+    }
+
+    function showRationale() {
+        const q = rawQuestions[currentQuestionIndex];
+        const area = document.getElementById('rationale-area');
+        
+        area.innerHTML = `
+            <p><strong>Correct Answer: ${q.k}</strong></p>
+            <p><strong>Strategy:</strong> ${q.str}</p>
+            <p><strong>Rationale:</strong> ${q.scfhs}</p>
+        `;
+        area.style.display = 'block';
+    }
+
+    function nextQuestion() {
+        if (selectedOption === rawQuestions[currentQuestionIndex].k) {
+            score++;
+        }
+
+        currentQuestionIndex++;
+
+        if (currentQuestionIndex < rawQuestions.length) {
+            loadQuestion();
+        } else {
+            finishExam();
+        }
+    }
+
+    function finishExam() {
+        clearInterval(timerInterval);
+        document.getElementById('exam-screen').classList.remove('active');
+        document.getElementById('result-screen').classList.add('active');
+        
+        const percent = Math.round((score / rawQuestions.length) * 100);
+        document.getElementById('score-display').innerText = percent + "%";
+        
+        const feedback = percent >= 70 ? "Excellent! You are ready for the SCFHS Exam." : "Keep practicing. Focus on Safety Protocols.";
+        document.getElementById('feedback-text').innerText = feedback;
+    }
+</script>
+</body>
+</html>
